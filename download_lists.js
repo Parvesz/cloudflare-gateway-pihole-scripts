@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
-import { unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { rename, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import {
@@ -18,39 +18,29 @@ const listType = process.argv[2];
 
 const downloadLists = async (filename, urls) => {
   const filePath = resolve(`./${filename}`);
-
-  if (existsSync(filePath)) {
-    await unlink(filePath);
-  }
+  const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
 
   try {
-    await downloadFiles(filePath, urls);
+    await downloadFiles(temporaryPath, urls);
+    await rename(temporaryPath, filePath);
 
-    console.log(
-      `Done. The ${filename} file contains merged data from the following list(s):`
-    );
-    console.log(
-      urls.reduce(
-        (previous, current, index) => previous + `${index + 1}. ${current}\n`,
-        ""
-      )
-    );
+    console.log(`Done. The ${filename} file contains merged data from the following list(s):`);
+    console.log(urls.map((url, index) => `${index + 1}. ${url}`).join("\n"));
   } catch (err) {
-    console.error(`An error occurred while processing ${filename}:\n`, err);
+    await rm(temporaryPath, { force: true }).catch(() => {});
+    console.error(`An error occurred while processing ${filename}; the previous file was preserved:\n`, err);
     console.error("URLs:\n", urls);
     throw err;
   }
 };
 
 switch (listType) {
-  case LIST_TYPE.ALLOWLIST: {
+  case LIST_TYPE.ALLOWLIST:
     await downloadLists(PROCESSING_FILENAME.ALLOWLIST, allowlistUrls);
     break;
-  }
-  case LIST_TYPE.BLOCKLIST: {
+  case LIST_TYPE.BLOCKLIST:
     await downloadLists(PROCESSING_FILENAME.BLOCKLIST, blocklistUrls);
     break;
-  }
   default:
     await Promise.all([
       downloadLists(PROCESSING_FILENAME.ALLOWLIST, allowlistUrls),
