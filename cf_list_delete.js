@@ -22,7 +22,7 @@ if (!DELETION_ENABLED) {
     return;
   }
 
-  const cgpsLists = lists.filter(({ name }) => name.startsWith("CGPS List"));
+  const cgpsLists = lists.filter(({ name }) => /^CGPS List - Chunk \d+$/.test(name));
 
   if (!cgpsLists.length) {
     console.warn(

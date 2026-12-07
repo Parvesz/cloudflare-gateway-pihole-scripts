@@ -4,27 +4,24 @@ import { notifyWebhook } from "./lib/utils.js";
 
 if (!DELETION_ENABLED) {
   console.warn(
-    "The rule deletion step is no longer needed to update filter lists, safely skipping. To proceed with deletion to e.g. stop using CGPS, set the environment variable CGPS_DELETION_ENABLED=true and re-run the script. Exiting."
+    "Rule deletion is disabled. To intentionally remove CGPS rules, set CGPS_DELETION_ENABLED=true and rerun this script."
   );
   process.exit(0);
 }
 
 const { result: rules } = await getZeroTrustRules();
-const cgpsRules = rules.filter(({ name }) => name.startsWith("CGPS Filter Lists"));
+const cgpsRules = (rules || []).filter(({ name }) =>
+  name === "CGPS Filter Lists" || name === "CGPS Filter Lists - SNI Based Filtering"
+);
 
-(async () => {
-  if (!cgpsRules.length) {
-    console.warn(
-      "No rule(s) with matching name found - this is not an issue if you haven't run the create script yet. Exiting."
-    );
-    return;
+if (!cgpsRules.length) {
+  console.warn("No known CGPS rules found; nothing to delete.");
+} else {
+  for (const rule of cgpsRules) {
+    console.log(`Deleting rule ${rule.name}...`);
+    await deleteZeroTrustRule(rule.id);
   }
+  console.log(`Deleted ${cgpsRules.length} CGPS rule(s).`);
+}
 
-  for (const cgpsRule of cgpsRules) {
-    console.log(`Deleting rule ${cgpsRule.name}...`);
-    await deleteZeroTrustRule(cgpsRule.id);
-  }
-})();
-
-// Send a notification to the webhook
-await notifyWebhook("CF Gateway Rule Delete script finished running");
+await notifyWebhook(`CF Gateway Rule Delete script finished running (${cgpsRules.length} rules)`);
