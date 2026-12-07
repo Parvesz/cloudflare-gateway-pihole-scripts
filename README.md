@@ -65,6 +65,20 @@ Please note that:
 4. Create a new file in the repository named `.github/workflows/main.yml` with the contents of `auto_update_github_action.yml` found in this repository. The default settings will update your filters every week at 3 AM UTC. You can change this by editing the `schedule` property.
 5. Enable GitHub Actions in your repository settings.
 
+### Safe deletion
+
+Deletion is intentionally separate from normal filter refreshes. The refresh workflow does not delete all existing lists or rules.
+
+To intentionally remove CGPS-managed resources, set `CGPS_DELETION_ENABLED=true` in your environment and run:
+
+```sh
+npm run cloudflare-delete
+```
+
+This removes the CGPS DNS/SNI rules and numbered CGPS chunk lists. Keep this setting unset or false during normal scheduled updates. The scripts only target the exact managed resource names; review your Cloudflare account before enabling destructive cleanup.
+
+Downloads are written to temporary files and replace the previous local list only after every configured source has downloaded and passed basic response validation. TLS certificate verification remains enabled. If a source fails, fix the source or remove it from your custom URL list and retry; the previous local file is retained.
+
 ### DNS setup for Cloudflare Gateway
 
 1. Go to your Cloudflare Zero Trust dashboard, and navigate to Networks -> Resolvers & Proxies -> DNS locations.
@@ -81,7 +95,7 @@ The default filter lists are only optimized for ad & tracker blocking because Cl
 
 To see if e.g. your filter lists are valid without actually changing anything in your Cloudflare account, you can set the `DRY_RUN` environment variable to 1, either in `.env` or the regular way. This will only print info such as the lists that would be created or the amount of duplicate domains to the console.
 
-**Warning:** This currently only works for `cf_list_create.js`.
+**Warning:** Dry-run currently validates local list processing only. It does not simulate Cloudflare API operations, Gateway rule changes, defragmentation, or deletion.
 
 <!-- markdownlint-disable-next-line MD026 -->
 ## Why not...
